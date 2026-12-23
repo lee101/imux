@@ -1,2 +1,5 @@
+imux
+imux-arm64
 skimux
+skimux-arm64
 .zig-cache/

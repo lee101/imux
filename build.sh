@@ -1,3 +1,9 @@
 #!/bin/sh
 set -eu
-exec zig build-exe main.zig -lc -O ReleaseSmall -target "${1:-x86_64-linux-musl}" -femit-bin=skimux -j2
+TARGET="${1:-x86_64-linux-musl}"
+OUT="${2:-imux}"
+zig build-exe main.zig -lc -O ReleaseSmall -target "$TARGET" -femit-bin="$OUT" -j2
+if [ "$OUT" = "imux" ]; then
+    cp -f imux skimux
+    chmod 755 imux skimux
+fi

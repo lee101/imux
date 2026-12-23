@@ -1,51 +1,62 @@
-# skimux
+# imux (formerly skimux)
 
-A tiny Zig front end for tmux on SSH hosts. Start a coding agent, detach
-and come back from a phone or laptop. Take a plain-text snapshot for local
-scrolling without putting the live pane into copy mode.
+An open-source, ultra-lightweight Zig terminal multiplexer & client-server PTY
+daemon built for SSH coding sessions, mobile terminals, and browser `xterm.js`
+clients.
 
-## Build and use
+Type plain `imux` and drop straight into a persistent terminal session — just
+like `tmux`, but with **native local scrollback** and automatic `~/.tmux.conf`
+keybinding import.
 
-Requires Zig 0.16.0 to build and tmux on the target (tested with 3.4).
+## Why `imux` instead of `tmux`?
+
+- **Zero-verbosity UX**: Just run `imux` (attaches/creates `main`) or
+  `imux work` (or `imux work codex`). No subcommand boilerplate needed.
+- **Native local scrollback in `xterm.js` & desktop terminals**: Raw PTY
+  pass-through without outer screen takeover or forced mouse mode — touch
+  momentum scrolling, edge scrubbing, text reflow, and local search run at
+  60/120fps with 0ms network latency.
+- **Alt-screen-aware 1 MiB+ server scrollback ring**: Separates normal-screen
+  output from ephemeral full-screen TUIs (`vim`, `htop`, `less`). Reconnecting
+  replays clean normal scrollback (trimmed to a newline boundary), plus the live
+  alt-screen if a TUI is currently active.
+- **Auto-imports `~/.tmux.conf`**: On first run, reads your `~/.tmux.conf`
+  (prefix, splits, window/pane keys, history limit, vi mode) and writes
+  `~/.config/imux/config` so your muscle memory works immediately.
+- **Zero dependencies**: Single ~240 KiB static Linux binary (x86-64 & ARM64).
+  Works even on minimal containers without `tmux` installed.
+- **Legacy `skimux` compatibility**: Invoking via the `skimux` alias preserves
+  classic tmux front-end subcommands while supporting `skimux mux ...`.
+
+## Quick start
 
 ```sh
-./build.sh                     # static Linux x86-64
-./smoke.sh                     # isolated local tmux server
-./build.sh aarch64-linux-musl  # optional: overwrites skimux for ARM64
+imux                       # create or reattach default session ("main")
+imux work                  # create or reattach named session "work"
+imux work codex            # create/reattach "work" launching codex (or claude/agy/op/di/pi)
+imux new                   # create a fresh auto-numbered session
+imux ls                    # list live native sessions (TSV)
+imux history work [LINES]  # ANSI-stripped scrollback snapshot (add --ansi for raw)
+imux info work             # live telemetry (scrollback bytes, fg cmd, cwd, alt-screen, pid)
+imux rename work work-v2   # atomically rename a live session
+imux send work 'git st\r'  # inject input into a running session
+imux detach [work]         # detach attached clients without killing
+imux kill work-v2          # terminate session and clean up socket
+imux config [show|init]    # inspect or regenerate ~/.config/imux/config from ~/.tmux.conf
 ```
 
-Install the matching binary on the host in the noninteractive SSH PATH
-(e.g. `install -m 755 skimux /usr/local/bin/skimux` as an administrator).
+Inside an attached session, press your configured prefix (imported from
+`~/.tmux.conf`, e.g. `Ctrl-a` or `Ctrl-b`, plus fallback `Ctrl-\`) followed by
+`d` to detach without killing the process, or `<prefix> r` to reload config.
+
+## Build and test
+
+Requires Zig 0.16.0.
 
 ```sh
-ssh -t box skimux attach work codex
-# Ctrl-b d to detach
-ssh box skimux history work | less
-ssh -t box skimux attach work
+./build.sh                            # static Linux x86-64 (emits imux + skimux)
+./build.sh aarch64-linux-musl imux-arm64
+./smoke.sh                            # tests tmux.conf import, plain imux, native daemon & legacy skimux
 ```
-
-Omit the agent for a shell. The optional command (codex, agy, op or di)
-must be installed on the host. It runs only on creation. If it exits,
-normal tmux pane lifetime applies. For custom commands or flags, start a
-shell and run them there. Session names are 1-128 ASCII letters, digits,
-underscores or hyphens, with no leading hyphen. Attach enables mouse and
-clipboard integration; only attach to trusted environments.
-
-## Browser bridge
-
-Use an authenticated PTY for attach. On explicit user request, open a
-second non-PTY channel over the same SSH connection for history. Render
-stdout as text, never as HTML or terminal input. Capture targets the named
-session's active pane, up to 1,000 prior lines plus the visible screen.
-It is a point-in-time view, not a lossless log of alternate-screen apps.
-Keep the live stream running underneath and discard the snapshot on close.
-
-The helper uses fixed-size arguments and replaces itself via execvp.
-No extra daemon, database, agent SDK or output cache. tmux still owns
-the PTYs and scrollback, so this does **not** reduce tmux's own memory.
-A snapshot costs an extra SSH channel and burst of text but subsequent
-scroll gestures need no network round trips. Compare bytes transferred,
-time to first history page and scroll latency at realistic RTTs before
-choosing snapshots over live mouse forwarding.
 
 MIT licensed.
